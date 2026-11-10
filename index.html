@@ -4,32 +4,45 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Logan Thomley</title>
+    <meta name="description" content="Logan Thomley. Robotics software, computer science and statistics at UF, and embodied intelligence.">
     <link rel="icon" href="lthomley_icon1.ico">
-    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/style.css?v=20261110">
+    <script src="js/models/yam.js?v=20261110" defer></script>
+    <script src="js/workcell.js?v=20261110" defer></script>
+    <script src="js/cloth-physics.js?v=20261110" defer></script>
+    <script src="js/models/crumpled-cloth.js?v=20261110" defer></script>
+    <script src="js/idle-tasks.js?v=20261110" defer></script>
+    <script src="js/idle.js?v=20261110" defer></script>
+    <script src="js/yam-kinematics.js?v=20261110" defer></script>
+    <script src="js/interaction.js?v=20261110" defer></script>
+    <script src="js/yam-scene.js?v=20261110" defer></script>
 </head>
-<body>
-    <main class="page">
-        <div class="copy">
-            <header>
-                <h1>Logan Thomley</h1>
-                <p class="role">Robotics Software Engineering Intern — <a class="text-link" href="https://www.gorovex.com" target="_blank" rel="noreferrer">Rovex</a></p>
-            </header>
-            <ul class="facts">
-                <li>Computer science and statistics, University of Florida</li>
-                <li>President, <a class="text-link" href="eig.html">Embodied Intelligence Group</a> (EIG)</li>
-                <li>Build lead and a software developer, <a class="text-link" href="https://gatrvex.org" target="_blank" rel="noreferrer">UF Robotics</a></li>
-                <li>Founded the #1 HS <a class="text-link" href="ace.html">robotics team</a> (1/13,000+ globally)</li>
-            </ul>
+<body class="home-page">
+    <main class="page home">
+        <header class="home-intro">
+            <h1>Logan Thomley</h1>
+            <p class="home-summary"><span class="summary-degree">CS + Statistics, University of Florida</span><span class="summary-divider" aria-hidden="true"> ∪ </span><span class="summary-research">Tactile dexterous manipulation research</span></p>
             <div class="contact">
-                <a href="projects.html">Projects</a>
                 <a href="mailto:thomley.logan@ufl.edu">thomley.logan@ufl.edu</a>
                 <a href="https://github.com/LThmly" target="_blank" rel="noreferrer">GitHub</a>
                 <a href="https://linkedin.com/in/loganthomley" target="_blank" rel="noreferrer">LinkedIn</a>
             </div>
-        </div>
-        <figure class="portrait">
-            <img src="img/portrait.jpg" alt="Logan Thomley">
+        </header>
+        <figure class="arm-scene" aria-label="Two YAM arms performing manipulation tasks">
+            <div class="arm-viewport">
+                <img class="scene-still" src="img/yam-pointcloud.png?v=20261110" alt="A research table with two mounted YAM arms performing ball and block tasks." width="1200" height="530">
+                <canvas id="yam-scene" tabindex="0" role="application" aria-label="3D point cloud of two YAM arms mounted on a research table, tossing a ball, stacking boxes, folding cloth. Drag blocks or the ball to move them; the arms respond to their new positions. Drag loose cloth to reshape it. Use keys 1 to 3 and arrow keys to move blocks; Enter releases. Fixed frontal depth-camera view."></canvas>
+            </div>
         </figure>
+        <aside class="home-content" aria-label="About and experience">
+            <div class="experience-scroll" tabindex="0" role="region" aria-label="Scroll about and experience">
+                <div class="experience-prose">
+                    <p>I currently lead the <a href="https://ufeig.com" target="_blank" rel="noreferrer">Embodied Intelligence Group</a> and <a href="https://gatrvex.org" target="_blank" rel="noreferrer">GATR VEX Robotics</a> at UF.</p>
+                    <p>Previously, I worked on perception at <a href="https://www.gorovex.com" target="_blank" rel="noreferrer">Rovex</a> and co-founded <a href="ace.html">ACE Robotics</a>, which became the #1 high school robotics team in the world.</p>
+                </div>
+            </div>
+        </aside>
+        <p id="collection-status" class="sr-only" role="status">Ready.</p>
     </main>
 </body>
 </html>

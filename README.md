@@ -1,3 +1,0 @@
-# Logan Thomley
-
-Personal site.

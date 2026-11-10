@@ -1,2 +1,9 @@
 .DS_Store
 Thumbs.db
+
+# Local tooling and generated output
+node_modules/
+dist/
+coverage/
+*.log
+__pycache__/

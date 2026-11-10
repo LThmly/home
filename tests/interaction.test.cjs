@@ -1,0 +1,80 @@
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),test=require('node:test'),assert=require('node:assert/strict');
+const c={window:{},Math};vm.createContext(c);for(const file of ['js/models/yam.js','js/yam-kinematics.js','js/workcell.js','js/cloth-physics.js','js/models/crumpled-cloth.js','js/idle-tasks.js','js/idle.js','js/interaction.js'])vm.runInContext(fs.readFileSync(path.join(__dirname,'..',file),'utf8'),c);
+const {RESEARCH_WORKCELL:s,RESEARCH_IDLE:idle,RESEARCH_INTERACTION:api}=c.window,ik=c.window.createYamKinematics(c.window.YAM_MODEL),h=idle.boxSize/2;
+const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+const initial=()=>idle.stackPose(0);
+function run(policy,seconds,check=()=>{}){for(let i=0;i<seconds*60&&!policy.done;i++)check(policy.step(1/60),i/60);}
+test('moved blocks are picked up from the released location by the nearer arm',()=>{
+  const policy=api.createRigidPolicy(initial()),moved=[.25,h,.07];assert(policy.grab(0));policy.move(moved);policy.release();run(policy,3);
+  const job=policy.events.find(e=>e.type==='plan'&&e.id===0);assert(job);assert(distance(job.source,moved)<1e-8);assert.equal(job.arm,1);
+});
+test('adaptive stacking finishes with reachable, continuous arm targets',()=>{
+  const policy=api.createRigidPolicy(initial());let before=policy.snapshot(),angles=[-1,1].map((side,i)=>ik.solve(side,[0,1.8,1.6,-.3,0,0],before.positions[i],s.graspBasis(side,before.positions[i]),160)),worst=0,speed=0,where=null;
+  run(policy,100,(state,t)=>{
+    for(let i=0;i<2;i++){assert(distance(state.positions[i],before.positions[i])<.04,`arm jumps at ${t}`);const side=i?1:-1,next=ik.solve(side,angles[i],state.positions[i],s.graspBasis(side,state.positions[i]));const error=distance(ik.forward(side,next).position,state.positions[i]);if(error>worst){worst=error;where={t,i,p:state.positions[i],phase:state.phase,status:state.status,events:policy.events.slice(-2)};}speed=Math.max(speed,...next.map((v,j)=>Math.abs(v-angles[i][j])*60));angles[i]=next;}
+    before=state;
+  });
+  assert(policy.done,'adaptive policy never finishes');assert(worst<.003,`unreachable pose: ${worst}m`);assert(speed<8,`joint speed ${speed}`);
+});
+test('taking a held block yields smoothly and replans without teleporting it',()=>{
+  const policy=api.createRigidPolicy(initial());let state;
+  for(let i=0;i<1200;i++){state=policy.step(1/60);if(policy.bodies.some(b=>b.heldBy!==null)&&state.idleProps.boxes[0][1]>.10)break;}
+  const id=policy.bodies.findIndex(b=>b.heldBy!==null);assert(id>=0);const before=policy.snapshot(),p=before.idleProps.boxes[id].slice();assert(policy.grab(id));assert(distance(policy.snapshot().idleProps.boxes[id],p)<1e-8);
+  const next=policy.step(1/60);next.positions.forEach((hand,i)=>assert(distance(hand,before.positions[i])<.02));assert(policy.bodies[id].heldBy===null);
+  policy.move([-.23,h,.08]);policy.release();run(policy,20);assert(policy.events.some(e=>e.type==='plan'&&e.id===id&&distance(e.source,[-.23,h,.08])<.003));
+});
+test('moving the support block makes the other blocks fall and triggers recovery',()=>{
+  const policy=api.createRigidPolicy(initial());let tower=false;
+  for(let i=0;i<2400;i++){policy.step(1/60);if(Math.abs(policy.bodies[2].position[1]-(h+idle.boxSize*2))<.002&&policy.bodies.every(b=>b.heldBy===null)){tower=true;break;}}
+  assert(tower);policy.grab(1);policy.move([-.24,h,.07]);run(policy,.5);assert(policy.bodies[0].position[1]<h+idle.boxSize-.005);policy.release();run(policy,40);assert(policy.events.some(e=>e.type==='plan'&&e.id===1&&distance(e.source,[-.24,h,.07])<.003));
+});
+test('work area limits and reduced motion remain usable during direct manipulation',()=>{
+  const policy=api.createRigidPolicy(initial(),{reducedMotion:true});policy.grab(0);policy.move([2,h,2]);policy.release();const before=policy.snapshot();run(policy,2);assert(distance(policy.snapshot().idleProps.boxes[0],[.3,h,.34])<1e-8);assert(distance(before.positions[0],policy.snapshot().positions[0])<1e-8);
+});
+test('ball interaction uses its new location then returns control to tossing',()=>{
+  const autonomous=idle.createAnimation({idleRoutine:'ball'}),controller=api.createController({autonomous});assert(controller.grab('ball',0));controller.move([.20,.027,.09]);controller.release();for(let i=0;i<25*60;i++)controller.step(1/60);assert(!controller.policy);assert.equal(controller.snapshot().idleProps.active,'ball');
+});
+
+test('repeated user moves and interrupted grasps remain reachable and smooth',()=>{
+ const policy=api.createRigidPolicy(initial());let before=policy.snapshot(),q=[-1,1].map((side,i)=>ik.solve(side,[0,1.8,1.6,-.3,0,0],before.positions[i],s.graspBasis(side,before.positions[i]),160));
+ for(let n=0;n<45*60;n++){
+  if(n%180===40){const id=Math.floor(n/180)%3;policy.grab(id);policy.move([(id-1)*.24,h,(id%2?.07:.30)]);}
+  if(n%180===70)policy.release();
+  const f=policy.step(1/60);for(let i=0;i<2;i++){assert(distance(f.positions[i],before.positions[i])<.04);const side=i?1:-1;q[i]=ik.solve(side,q[i],f.positions[i],s.graspBasis(side,f.positions[i]));assert(distance(ik.forward(side,q[i]).position,f.positions[i])<.003,`unreachable after user edit at ${n/60}s`);}before=f;
+ }
+});
+
+test('loose cloth responds to a user pin while arms wait, then resumes without jumps',()=>{
+ const autonomous=idle.createAnimation({idleRoutine:'cloth'}),controller=api.createController({autonomous});
+ for(let n=0;n<3*60;n++)controller.step(1/60);
+ const before=controller.snapshot(),cloth=before.idleProps.cloth;assert(cloth?.points);
+ let index=0;for(let k=3;k<cloth.points.length;k+=3)if(cloth.points[k+1]>cloth.points[index*3+1])index=k/3;
+ assert(controller.grab('cloth',index));const k=index*3,target=[cloth.points[k]+.06,cloth.points[k+1],cloth.points[k+2]+.02];controller.move(target);
+ for(let n=0;n<15;n++){const f=controller.step(1/60);f.positions.forEach((p,i)=>assert(distance(p,before.positions[i])<1e-8));}
+ assert(distance(Array.from(controller.snapshot().idleProps.cloth.points.slice(k,k+3)),target)<1e-6);
+ controller.release();let prior=controller.snapshot();for(let n=0;n<90;n++){const f=controller.step(1/60);f.positions.forEach((p,i)=>assert(distance(p,prior.positions[i])<.04));prior=f;}assert(!controller.dragging);
+});
+
+test('a drag that bumps the base recovers support before retrieving the moved block',()=>{
+ const policy=api.createRigidPolicy(initial()),from=idle.boxHomes[0],target=[.25,h,.08];policy.grab(0);
+ for(let i=1;i<=8;i++)policy.move(from.map((v,j)=>v+(target[j]-v)*i/8));policy.release();run(policy,35);
+ assert(policy.events.some(e=>e.type==='plan'&&e.id===0&&distance(e.source,target)<.003));
+});
+
+test('adaptive pick/place keeps solid arm bodies out of blocks and the tabletop',()=>{
+ const policy=api.createRigidPolicy(initial()),model=c.window.YAM_MODEL,meshes=model.meshes.filter(m=>m.node>=2&&m.node<=6);let q=[-1,1].map((side,i)=>ik.solve(side,[0,1.8,1.6,-.3,0,0],s.rest[i],s.graspBasis(side,s.rest[i]),160));
+ for(let t=0;t<100&&!policy.done;t+=1/30){const state=policy.step(1/30);for(let arm=0;arm<2;arm++){
+  const side=arm?1:-1;q[arm]=ik.solve(side,q[arm],state.positions[arm],s.graspBasis(side,state.positions[arm]));const fk=ik.forward(side,q[arm]);
+  for(const mesh of meshes)for(let k=0;k<mesh.v.length;k+=24){const p=ik.point(fk.matrices[mesh.node],mesh.v.slice(k,k+3));if(p.length!==3)continue;assert(p[1]>=-.002,`arm enters table at ${t}`);
+   policy.bodies.forEach(body=>{const dx=p[0]-body.position[0],dy=p[1]-body.position[1],dz=p[2]-body.position[2],co=Math.cos(body.yaw),si=Math.sin(body.yaw);assert(!(Math.abs(dx*co-dz*si)<h-.001&&Math.abs(dy)<h-.001&&Math.abs(dx*si+dz*co)<h-.001),`arm body intersects block at ${t}`);});
+  }
+ }}
+});
+
+test('catching the ball during flight yields the moving arms without a pose jump',()=>{
+ const autonomous=idle.createAnimation({idleRoutine:'ball'}),controller=api.createController({autonomous});let state=controller.snapshot(),q=[-1,1].map((side,i)=>ik.solve(side,[0,1.8,1.6,-.3,0,0],state.positions[i],s.graspBasis(side,state.positions[i]),160));
+ const advance=()=>{const f=controller.step(1/60);for(let i=0;i<2;i++){const side=i?1:-1;q[i]=ik.solve(side,q[i],f.positions[i],s.graspBasis(side,f.positions[i]));assert(distance(ik.forward(side,q[i]).position,f.positions[i])<.003);}return f;};
+ for(let n=0;n<600;n++){state=advance();if(state.airborne)break;}
+ assert(state.airborne);assert(controller.grab('ball',0));const before=controller.snapshot();assert(distance(state.positions[0],before.positions[0])<1e-8);
+ controller.move([.20,idle.ballRadius,.08]);controller.release();let prior=before;for(let n=0;n<10*60;n++){const f=advance();f.positions.forEach((p,i)=>assert(distance(p,prior.positions[i])<.04));prior=f;}
+});

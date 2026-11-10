@@ -1,0 +1,12 @@
+{
+  "name": "logan-thomley-site",
+  "private": true,
+  "scripts": {
+    "check": "node scripts/check-site.cjs",
+    "test": "node --test --test-concurrency=1 tests/*.test.cjs",
+    "predeploy": "npm run check && npm test"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
