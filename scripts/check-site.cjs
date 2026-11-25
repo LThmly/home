@@ -28,6 +28,13 @@ function check(file) {
     catch (error) { errors.push(error.message); }
     return;
   }
+  if (extension === '.html') {
+    const structuredData = source.matchAll(/<script\b[^>]*\btype=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi);
+    for (const match of structuredData) {
+      try { JSON.parse(match[1]); }
+      catch (error) { errors.push(`Invalid structured data in ${file}: ${error.message}`); }
+    }
+  }
   const references = extension === '.html'
     ? [...source.matchAll(/\b(?:src|href)\s*=\s*["']([^"']+)["']/g)].map(match => match[1])
     : [...source.matchAll(/url\(\s*["']?([^\s"')]+)["']?\s*\)/g)].map(match => match[1]);
