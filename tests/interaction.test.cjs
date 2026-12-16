@@ -78,3 +78,199 @@ test('catching the ball during flight yields the moving arms without a pose jump
  assert(state.airborne);assert(controller.grab('ball',0));const before=controller.snapshot();assert(distance(state.positions[0],before.positions[0])<1e-8);
  controller.move([.20,idle.ballRadius,.08]);controller.release();let prior=before;for(let n=0;n<10*60;n++){const f=advance();f.positions.forEach((p,i)=>assert(distance(p,prior.positions[i])<.04));prior=f;}
 });
+
+function assertTower(policy){
+  const boxes=policy.snapshot().idleProps.boxes.slice().sort((a,b)=>a[1]-b[1]);
+  assert.equal(boxes.length,4);
+  boxes.forEach((p,i)=>assert(distance(p,[0,h*(1+2*i),.22])<.004,JSON.stringify(boxes)));
+}
+test('four blocks start stacked and stay untouched until moved',()=>{
+  const policy=api.createTower();
+  assertTower(policy);
+  run(policy,30);
+  assertTower(policy);
+  assert.equal(policy.events.length,0);
+});
+test('removing any level only prompts a pickup of the displaced block',()=>{
+  for(let id=0;id<4;id++){
+    const policy=api.createTower();
+    assert(policy.grab(id));
+    policy.move([id%2?.2:-.2,(2*id+1)*h,.15]);
+    run(policy,.4);
+    policy.release();
+    run(policy,30);
+    assertTower(policy);
+    assert.deepEqual(Array.from(policy.events.filter(e=>e.type==='plan'),e=>e.id),[id]);
+  }
+});
+test('repeated drags rebuild the tower with no sweep or unstacking',()=>{
+  const policy=api.createTower();
+  for(let i=0;i<5;i++){
+    const id=i%4;
+    assert(policy.grab(id));
+    policy.move([i%2?.2:-.2,policy.bodies[id].position[1],i<2?.3:.05]);
+    policy.release();
+    run(policy,.7);
+  }
+  run(policy,40);
+  assertTower(policy);
+  assert(!policy.events.some(e=>e.type==='clear'));
+});
+
+test('a nudge at the base settles without lifting the blocks above it',()=>{
+  const policy=api.createTower();
+  assert.equal(policy.moving,false);
+  policy.grab(0);
+  policy.move([.025,h,.22]);
+  policy.release();
+  run(policy,5);
+  assertTower(policy);
+  assert.equal(policy.moving,false);
+  assert(!policy.events.some(e=>e.type==='plan'));
+});
+
+function scatter(policy){
+  for(const [id,x] of [[3,-.2],[2,.2]]){
+    assert(policy.grab(id));
+    policy.move([x,h,.13]);
+    policy.release();
+  }
+}
+test('both arms lift in parallel and take turns at the tower',()=>{
+  const policy=api.createTower();
+  scatter(policy);
+  let liftedTogether=false;
+  run(policy,20,state=>{
+    if(policy.bodies.filter(b=>b.heldBy!==null&&b.position[1]>.13).length===2)liftedTogether=true;
+    assert(distance(...state.positions)>.105);
+  });
+  assert(liftedTogether);
+  assertTower(policy);
+  assert.equal(policy.events.filter(e=>e.type==='placed').length,2);
+  assert.equal(policy.moving,false);
+});
+test('dragging during a paired pickup cancels both reservations and replans',()=>{
+  for(const id of [0,2,3]){
+    const policy=api.createTower();
+    scatter(policy);
+    run(policy,2.6);
+    assert.equal(policy.bodies.filter(b=>b.heldBy!==null).length,2);
+    assert(policy.grab(id));
+    policy.move([.24,h,.3]);
+    policy.release();
+    run(policy,30);
+    assertTower(policy);
+    assert.equal(policy.moving,false);
+  }
+});
+
+test('tower transfers flow through clearance points at different frame rates',()=>{
+  for(const fps of [30,60,120]){
+    const policy=api.createTower();
+    policy.grab(3);
+    policy.move([-.22,h,.14]);
+    policy.release();
+    let previous=policy.snapshot().positions[0],velocity=[0,0,0],travel=false;
+    for(let i=0;i<8*fps&&policy.moving;i++){
+      const p=policy.step(1/fps).positions[0];
+      const next=p.map((x,j)=>(x-previous[j])*fps);
+      assert(distance(next,velocity)*fps<3,'abrupt acceleration at '+fps+' fps');
+      if(policy.bodies[3].heldBy===0&&p[1]>.26){
+        travel=true;
+        assert(Math.hypot(...next)>.12,'unexpected pause above the table');
+      }
+      previous=p;
+      velocity=next;
+    }
+    assert(travel);
+    assertTower(policy);
+    assert.equal(policy.moving,false);
+  }
+});
+
+test('grabbing during a fast transfer preserves velocity into braking',()=>{
+  const policy=api.createTower();
+  policy.grab(3);
+  policy.move([-.22,h,.14]);
+  policy.release();
+  let previous=policy.snapshot().positions[0];
+  for(let i=0;i<360;i++){
+    const p=policy.step(1/60).positions[0];
+    const vx=(p[0]-previous[0])*60;
+    if(vx>.50&&policy.bodies[3].heldBy===0){
+      policy.grab(3);
+      const next=policy.step(1/60).positions[0];
+      assert(Math.abs((next[0]-p[0])*60-vx)<.04);
+      policy.release();
+      run(policy,20);
+      assertTower(policy);
+      return;
+    }
+    previous=p;
+  }
+  assert.fail('no fast transfer');
+});
+
+test('adjacent loose blocks separate before a pickup is planned',()=>{
+  for(const axis of [0,2]){
+    const policy=api.createTower();
+    for(const id of [3,2]){
+      const p=[.17,h,.07];
+      if(id===2)p[axis]+=idle.boxSize+.008;
+      policy.grab(id);policy.move(p);policy.release();
+    }
+    for(let i=0;i<360&&!policy.events.some(e=>e.type==='plan');i++){
+      const before=policy.bodies.map(b=>b.position.slice());
+      const state=policy.step(1/60);
+      for(const id of [2,3]){
+        const p=policy.bodies[id].position;
+        if(distance(p,before[id])<1e-8)continue;
+        assert(state.positions.some((hand,arm)=>state.closed[arm]>.99&&distance(hand,[p[0],p[1]+h+.021,p[2]])<.001));
+      }
+    }
+    assert(policy.events.some(e=>e.type==='plan'));
+    assert(distance(policy.bodies[2].position,policy.bodies[3].position)>.11);
+    run(policy,35);
+    assertTower(policy);
+  }
+});
+
+test('a tight cluster at the table edge leaves room for the grippers',()=>{
+  const policy=api.createTower();
+  for(let id=3;id>=0;id--){
+    policy.grab(id);
+    policy.move([.30-(id%2)*.075,h,.34-Math.floor(id/2)*.075]);
+    policy.release();
+  }
+  run(policy,60);
+  assertTower(policy);
+});
+
+test('opening stack locks input until both arms finish all four placements',()=>{
+  const policy=api.createTower({intro:true});
+  assert(policy.bodies.every(b=>b.position[1]===h));
+  for(let i=0;i<1800&&policy.moving;i++){
+    assert.equal(policy.grab(3),false);
+    policy.step(1/60);
+  }
+  assertTower(policy);
+  assert.equal(policy.moving,false);
+  assert.equal(policy.events.filter(e=>e.type==='placed').length,4);
+  assert.equal(new Set(policy.events.filter(e=>e.type==='plan').map(e=>e.arm)).size,2);
+  assert(policy.grab(3));
+  assertTower(api.createTower({intro:true,reducedMotion:true}));
+});
+
+test('opening arms follow the same trajectories as a normal rebuild',()=>{
+  const opening=api.createTower({intro:true});
+  const initial=opening.snapshot();
+  const rebuild=api.createRigidPolicy(initial,{tower:true});
+  rebuild.grab(3);
+  rebuild.release();
+  for(let frame=0;frame<1800&&opening.moving;frame++){
+    const a=opening.step(1/60),b=rebuild.step(1/60);
+    assert.deepEqual(a.positions,b.positions);
+    assert.deepEqual(a.closed,b.closed);
+  }
+  assertTower(opening);
+});

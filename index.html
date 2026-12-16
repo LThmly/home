@@ -5,13 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="google-site-verification" content="1pUwt7ENOSwIoYs0yXeG4pORA_48NMLhVpgDlJNLIJw" />
     <title>Logan Thomley</title>
-    <meta name="description" content="Logan Thomley studies computer science and statistics at the University of Florida, with a focus on tactile dexterous manipulation research and robotics.">
+    <meta name="description" content="Logan Thomley is a Founding Engineer at EXP Robotics and studies computer science and statistics at the University of Florida, with a focus on tactile dexterous manipulation research and robotics.">
     <meta name="author" content="Logan Thomley">
     <link rel="canonical" href="https://lthmly.github.io/home/">
     <link rel="sitemap" type="application/xml" href="sitemap.xml">
     <meta property="og:type" content="profile">
     <meta property="og:title" content="Logan Thomley">
-    <meta property="og:description" content="Computer science and statistics at the University of Florida. Tactile dexterous manipulation research and robotics.">
+    <meta property="og:description" content="Founding Engineer at EXP Robotics. Computer science and statistics at the University of Florida. Tactile dexterous manipulation research and robotics.">
     <meta property="og:url" content="https://lthmly.github.io/home/">
     <meta property="og:site_name" content="Logan Thomley">
     <meta property="og:image" content="https://lthmly.github.io/home/img/logan-thomley.webp">
@@ -21,7 +21,7 @@
     <meta property="og:image:alt" content="Portrait of Logan Thomley">
     <meta name="twitter:card" content="summary">
     <meta name="twitter:title" content="Logan Thomley">
-    <meta name="twitter:description" content="Computer science and statistics at UF. Tactile dexterous manipulation research and robotics.">
+    <meta name="twitter:description" content="Founding Engineer at EXP Robotics. Computer science and statistics at UF. Tactile dexterous manipulation research and robotics.">
     <meta name="twitter:image" content="https://lthmly.github.io/home/img/logan-thomley.webp">
     <meta name="twitter:image:alt" content="Portrait of Logan Thomley">
     <script type="application/ld+json">
@@ -47,8 +47,13 @@
           "width": 1010,
           "height": 1010
         },
-        "description": "Computer science and statistics student at the University of Florida focused on tactile dexterous manipulation research. Leads the Embodied Intelligence Group and GATR VEX Robotics, previously worked on perception at Rovex, and co-founded ACE Robotics.",
-        "jobTitle": "President, Embodied Intelligence Group",
+        "description": "Founding Engineer at EXP Robotics. Computer science and statistics student at the University of Florida focused on tactile dexterous manipulation research. Leads the Embodied Intelligence Group and GATR VEX Robotics, previously worked on perception at Rovex, and co-founded ACE Robotics.",
+        "jobTitle": "Founding Engineer",
+        "worksFor": {
+          "@type": "Organization",
+          "name": "EXP Robotics",
+          "url": "https://exp.bot/"
+        },
         "affiliation": [
           {
             "@type": "CollegeOrUniversity",
@@ -75,42 +80,49 @@
     }
     </script>
     <link rel="icon" href="lthomley_icon1.ico">
-    <link rel="stylesheet" href="css/style.css?v=20261110">
-    <script src="js/models/yam.js?v=20261110" defer></script>
-    <script src="js/workcell.js?v=20261110" defer></script>
-    <script src="js/cloth-physics.js?v=20261110" defer></script>
-    <script src="js/models/crumpled-cloth.js?v=20261110" defer></script>
-    <script src="js/idle-tasks.js?v=20261110" defer></script>
-    <script src="js/idle.js?v=20261110" defer></script>
-    <script src="js/yam-kinematics.js?v=20261110" defer></script>
-    <script src="js/interaction.js?v=20261110" defer></script>
-    <script src="js/yam-scene.js?v=20261110" defer></script>
+    <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+    <script src="js/theme.js?v=3"></script>
+    <link rel="stylesheet" href="css/style.css?v=nav1">
+    <script src="js/models/yam.js?v=20261214" defer></script>
+    <script src="js/workcell.js?v=20261214" defer></script>
+    <script src="js/idle.js?v=20261214" defer></script>
+    <script src="js/yam-kinematics.js?v=20261214" defer></script>
+    <script src="js/interaction.js?v=stack2" defer></script>
+    <script src="js/yam-scene.js?v=stack2" defer></script>
 </head>
-<body class="home-page">
-    <main class="page home">
-        <header class="home-intro">
-            <h1>Logan Thomley</h1>
-            <p class="home-summary"><span class="summary-degree">CS + Statistics, University of Florida</span><span class="summary-divider" aria-hidden="true"> ∪ </span><span class="summary-research">Tactile dexterous manipulation research</span></p>
-            <div class="contact">
-                <a href="mailto:thomley.logan@ufl.edu">thomley.logan@ufl.edu</a>
-                <a href="https://github.com/LThmly" target="_blank" rel="me noreferrer">GitHub</a>
-                <a href="https://www.linkedin.com/in/loganthomley" target="_blank" rel="me noreferrer">LinkedIn</a>
-            </div>
+<body>
+    <main class="home">
+        <nav aria-label="Theme and contact">
+            <button id="theme" type="button"><span class="to-dark">Dark mode</span><span class="to-light">Light mode</span></button>
+            <a href="mailto:thomley.logan@ufl.edu">thomley.logan@ufl.edu</a>
+            <a href="https://github.com/LThmly" rel="me">GitHub ↗</a>
+            <a href="https://www.linkedin.com/in/loganthomley" rel="me">LinkedIn ↗</a>
+        </nav>
+        <header>
+            <span class="mark"><img src="img/mark.png" alt="" width="256" height="256"></span>
+            <h1><span>Logan</span> Thomley</h1>
         </header>
+        <section class="bio" aria-label="About Logan">
+            <p class="current">Founding Engineer<br>at <a href="https://exp.bot/">EXP Robotics</a></p>
+            <p class="research">I study how robots learn.</p>
+            <ul>
+                <li>Prev perception @ <a href="https://www.gorovex.com">Rovex</a></li>
+                <li>President @ <a href="https://ufeig.com/">Embodied Intelligence Group</a></li>
+                <li>President @ <a href="https://gatrvex.org">GATR VEX Robotics</a></li>
+            </ul>
+            <p class="summary">Computer science and statistics at the University of Florida.</p>
+        </section>
         <figure class="arm-scene" aria-label="Two YAM arms performing manipulation tasks">
             <div class="arm-viewport">
-                <img class="scene-still" src="img/yam-pointcloud.png?v=20261110" alt="A research table with two mounted YAM arms performing ball and block tasks." width="1200" height="530">
-                <canvas id="yam-scene" tabindex="0" role="application" aria-label="3D point cloud of two YAM arms mounted on a research table, tossing a ball, stacking boxes, folding cloth. Drag blocks or the ball to move them; the arms respond to their new positions. Drag loose cloth to reshape it. Use keys 1 to 3 and arrow keys to move blocks; Enter releases. Fixed frontal depth-camera view."></canvas>
+                <img class="scene-still" src="img/yam-print.png?v=motion1" alt="A research table with two mounted YAM arms beside a four-block tower." width="927" height="626">
+                <canvas id="yam-scene" tabindex="0" role="application" aria-label="Overhead view of two robot arms rebuilding a four-block tower. Drag a block to move it. Use keys 1 to 4 and arrow keys to move blocks; Enter releases."></canvas>
+                <svg class="hint" viewBox="0 0 927 626" aria-hidden="true">
+                    <text x="460" y="160" text-anchor="middle" transform="rotate(-10 460 160)">Drag a block</text>
+                    <path class="shaft" pathLength="1" d="M481 174 Q525 215 470 306"/>
+                    <path class="tip" d="M468 282 L470 306 L492 295"/>
+                </svg>
             </div>
         </figure>
-        <aside class="home-content" aria-label="About and experience">
-            <div class="experience-scroll" tabindex="0" role="region" aria-label="Scroll about and experience">
-                <div class="experience-prose">
-                    <p>I currently lead the <a href="https://ufeig.com" target="_blank" rel="noreferrer">Embodied Intelligence Group</a> and <a href="https://gatrvex.org" target="_blank" rel="noreferrer">GATR VEX Robotics</a> at UF.</p>
-                    <p>Previously, I worked on perception at <a href="https://www.gorovex.com" target="_blank" rel="noreferrer">Rovex</a> and co-founded <a href="ace.html">ACE Robotics</a>, which became the #1 high school robotics team in the world.</p>
-                </div>
-            </div>
-        </aside>
         <p id="collection-status" class="sr-only" role="status">Ready.</p>
     </main>
 </body>
