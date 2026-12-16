@@ -219,7 +219,7 @@ test('adjacent loose blocks separate before a pickup is planned',()=>{
       if(id===2)p[axis]+=idle.boxSize+.008;
       policy.grab(id);policy.move(p);policy.release();
     }
-    for(let i=0;i<360&&!policy.events.some(e=>e.type==='plan');i++){
+    for(let i=0;i<720&&!policy.events.some(e=>e.type==='plan');i++){
       const before=policy.bodies.map(b=>b.position.slice());
       const state=policy.step(1/60);
       for(const id of [2,3]){
@@ -273,4 +273,80 @@ test('opening arms follow the same trajectories as a normal rebuild',()=>{
     assert.deepEqual(a.closed,b.closed);
   }
   assertTower(opening);
+});
+
+test('a busy arm slides an extra cube across for a parallel pickup',()=>{
+  for(const side of [-1,1]){
+    const policy=api.createTower();
+    for(const [id,z] of [[3,.06],[2,.29]]){
+      policy.grab(id);policy.move([side*.2,h,z]);policy.release();
+    }
+    let simultaneous=false;
+    run(policy,35,()=>{
+      if(policy.bodies.filter(b=>b.heldBy!==null).length===2)simultaneous=true;
+    });
+    const passes=policy.events.filter(e=>e.type==='handoff');
+    assert.equal(passes.length,1);
+    assert.equal(passes[0].arm,side>0?1:0);
+    assert.equal(policy.events.find(e=>e.type==='plan'&&e.id===passes[0].id).arm,1-passes[0].arm);
+    assert(simultaneous);
+    assertTower(policy);
+  }
+});
+
+test('four blocks on one side split evenly across the two arms',()=>{
+  const policy=api.createTower();
+  [[.2,.06],[.2,.29],[.08,-.07],[.28,-.07]].forEach(([x,z],i)=>{
+    policy.grab(3-i);policy.move([x,h,z]);policy.release();
+  });
+  run(policy,35);
+  assertTower(policy);
+  for(const arm of [0,1]){
+    assert.equal(policy.events.filter(e=>e.type==='plan'&&e.arm===arm).length,2);
+  }
+});
+
+test('handoffs clear the rear of the tower before crossing and retreat before pickup',()=>{
+  for(const side of [-1,1]){
+    const policy=api.createTower();
+    for(const [id,x,z] of [[3,.14,.28],[2,.29,.32]]){
+      policy.grab(id);policy.move([side*x,h,z]);policy.release();
+    }
+    let crossed=false;
+    const arm=side>0?1:0;
+    let q=ik.solve(side,[0,1.8,1.6,-.3,0,0],s.rest[arm],s.graspBasis(side,s.rest[arm]),160);
+    for(let i=0;i<600;i++){
+      const state=policy.step(1/60);
+      const pass=policy.events.find(e=>e.type==='handoff');
+      if(!pass)continue;
+      const hand=state.positions[pass.arm],block=state.idleProps.boxes[pass.id];
+      if(policy.events.some(e=>e.type==='plan')){
+        assert(hand[0]*side>.12);
+        break;
+      }
+      q=ik.solve(side,q,hand,s.graspBasis(side,hand));
+      const fk=ik.forward(side,q,.037*(1-state.closed[arm])+state.gripGaps[arm]*state.closed[arm]);
+      assert(distance(fk.position,hand)<.004);
+      for(const mesh of c.window.YAM_MODEL.meshes.filter(m=>m.node>=5)){
+        for(let j=0;j<mesh.v.length;j+=15){
+          const point=ik.point(fk.matrices[mesh.node],mesh.v.slice(j,j+3));
+          for(const b of policy.bodies){
+            const [x,y,z]=ik.sub(point,b.position),co=Math.cos(b.yaw),si=Math.sin(b.yaw);
+            assert(Math.max(Math.abs(x*co-z*si),Math.abs(y),Math.abs(x*si+z*co))>=h-.002);
+          }
+        }
+      }
+      if(Math.abs(block[0])<.10){
+        assert(block[2]<=.0551);
+        assert(hand[2]<=.0551);
+        if(Math.abs(block[0])<.06){
+          assert(distance(hand,[block[0],block[1]+h+.021,block[2]])<.001);
+          crossed=true;
+        }
+      }
+    }
+    assert(crossed);
+    run(policy,30);
+    assertTower(policy);
+  }
 });

@@ -77,7 +77,7 @@
     let resting=tower&&!intro;
     // Reserve space for open jaws before either arm commits to a pickup.
     // Move supported cubes together and keep the tower footprint fixed.
-    function clearGrips(loose){
+    function preparePickups(loose){
       const columns=[];
       for(const b of bodies.filter(b=>b.heldBy===null).sort((a,b)=>a.position[1]-b.position[1])){
         const support=columns.find(c=>c.some(other=>overlap(b,other)));
@@ -89,48 +89,86 @@
       const free=columns.filter(c=>loose.has(c[0]));
       const occupied=[center,...free.map(c=>c[0].position)];
       const apart=(a,b)=>Math.max(Math.abs(a[0]-b[0]),Math.abs(a[2]-b[2]));
+      // A difference of one is already balanced. Transfer only exposed
+      // singles, leaving supported columns and the central tower intact.
+      const balance=free.reduce((sum,c)=>sum+Math.sign(c[0].position[0]),0);
+      const busy=Math.sign(balance);
       let best=null;
       for(const column of free){
         const source=column[0].position;
         const others=occupied.filter(p=>p!==source);
-        if(others.every(p=>apart(p,source)>=spacing-.0001))continue;
+        const crowded=others.some(p=>apart(p,source)<spacing-.0001);
+        const transfer=column.length===1&&Math.abs(balance)>=2&&source[0]*busy>0;
+        if(!crowded&&!transfer)continue;
         const arm=source[0]>0?1:0;
-        if(bodies.some(b=>b.heldBy===arm))continue;
-        // Only slide along an unobstructed path, including at the table edges.
-        const coords=axis=>[source[axis],...others.flatMap(r=>[r[axis]-spacing,r[axis]+spacing])];
-        for(const x of coords(0))for(const z of coords(2)){
-          const target=[x,source[1],z];
-          if(Math.abs(x)>.30||z<-.10||z>.34||others.some(p=>apart(p,target)<spacing-.0001))continue;
-          const length=distance(source,target);
-          if(best&&length>=best.length)continue;
-          const steps=Math.ceil(length/.004);
-          let blocked=false;
-          for(let i=1;i<steps&&!blocked;i++){
-            const q=mix(source,target,i/steps);
-            blocked=others.some(p=>apart(p,q)<Math.min(.06,apart(p,source))-.0001);
+        const options=[];
+        if(transfer){
+          // Negative Z is the rear of the table. Clear every obstacle
+          // along the crossing before moving laterally across the center.
+          const lane=Math.min(.055,source[2],...others
+            .filter(p=>busy*p[0]>=-.17&&busy*p[0]<=busy*source[0]+.10)
+            .map(p=>p[2]-.13));
+          if(lane>=-.10&&Math.abs(source[0])>.06){
+            options.push({target:[-busy*.07,half,lane],handoff:true});
           }
-          if(!blocked)best={column,arm,target,length};
+        }
+        if(crowded){
+          const coords=axis=>[source[axis],...others.flatMap(r=>[r[axis]-spacing,r[axis]+spacing])];
+          for(const x of coords(0))for(const z of coords(2)){
+            options.push({target:[x,source[1],z],handoff:false});
+          }
+        }
+        for(const {target,handoff} of options){
+          const [x,,z]=target;
+          if(Math.abs(x)>.30||z<-.10||z>.34||others.some(p=>apart(p,target)<spacing-.0001))continue;
+          if(!handoff&&source[0]*x<0)continue;
+          const corner=[source[0],half,z];
+          const path=handoff&&source[2]>z+.001?[source,corner,target]:[source,target];
+          let cost=handoff?0:1,blocked=false;
+          for(let i=1;i<path.length;i++){
+            const a=path[i-1],b=path[i];
+            cost+=distance(a,b);
+            // The swept footprint includes the closed fingers and cube.
+            if(handoff){
+              blocked=others.some(p=>[0,2].every(axis=>
+                p[axis]>Math.min(a[axis],b[axis])-.10&&p[axis]<Math.max(a[axis],b[axis])+.10));
+            }else{
+              const steps=Math.ceil(distance(a,b)/.004);
+              for(let j=1;j<steps&&!blocked;j++){
+                const q=mix(a,b,j/steps);
+                blocked=others.some(p=>apart(p,q)<Math.min(.06,apart(p,a))-.0001);
+              }
+            }
+            if(blocked)break;
+          }
+          if(!blocked&&(!best||cost<best.cost))best={column,arm,path,cost,handoff};
         }
       }
       if(!best)return false;
-      const {column,arm,target,length}=best;
+      const {column,arm,path,handoff}=best;
       const top=column[column.length-1],id=bodies.indexOf(top);
       // Closed fingertips extend 21 mm below the hand target. Slide by
       // friction on the exposed top face, without entering the narrow gap.
       const touch=add(top.position,[0,half+.021,0]);
-      const end=add(touch,target.map((v,i)=>v-column[0].position[i]));
       const height=Math.max(.22,touch[1]+.07);
-      const hover=[touch[0],height,touch[2]],above=[end[0],height,end[2]];
+      const hover=[touch[0],height,touch[2]];
       const plan=[
         {name:'approach',a:copy(hands[arm]),b:hover,grip:0},
-        {name:'descend',a:hover,b:touch,grip:1},
-        {name:'slide',a:touch,b:end,grip:1},
-        {name:'withdraw',a:end,b:above,grip:1}
+        {name:'descend',a:hover,b:touch,grip:1}
       ];
+      let end=touch;
+      for(const p of path.slice(1)){
+        const next=add(touch,p.map((v,i)=>v-path[0][i]));
+        plan.push({name:'slide',a:end,b:next,grip:1});
+        end=next;
+      }
+      const above=[end[0],height,end[2]];
+      plan.push({name:'withdraw',a:end,b:above,grip:1});
+      if(handoff)plan.push({name:'return',a:above,b:[busy*.16,height,end[2]],grip:0});
       smoothPath(plan,false);
-      plan[2].T=.35+length/.2;
+      for(const m of plan)if(m.name==='slide')m.T=.35+distance(m.a,m.b)/(handoff ? .32 : .2);
       job={id,arm,plan,column,segment:0,clock:0};
-      emit({type:'separate',id,arm});
+      emit({type:best.handoff?'handoff':'separate',id,arm});
       return true;
     }
     function rebuild(){
@@ -150,7 +188,7 @@
         }else {resting=true;intro=false;}
         return;
       }
-      if(!bodies.some(b=>b.heldBy!==null)&&clearGrips(loose))return;
+      if(!bodies.some(b=>b.heldBy!==null)&&preparePickups(loose))return;
       const candidates=Array.from(loose).sort((a,b)=>b.position[1]-a.position[1]);
       // After an interruption, finish the grasp nearest the tower first.
       const held=candidates.filter(b=>b.heldBy!==null)
@@ -242,7 +280,7 @@
         : mix(motion.a,motion.b,progress);
       if(task.column){
         closed[arm]=motion.name==='approach'?ease(progress):
-          motion.name==='withdraw'?1-ease((progress-.4)/.6):1;
+          motion.name==='withdraw'?1-ease((progress-.4)/.6):motion.grip;
         if(motion.name==='slide'){
           const dx=hands[arm][0]-block.position[0],dz=hands[arm][2]-block.position[2];
           for(const b of task.column){
@@ -268,7 +306,12 @@
         emit({type:'placed',id,position:copy(block.position)});
         job=helper;
         helper=null;
-        if(job)reservePickup();
+        if(job){
+          // Replan after this pair if the two remaining cubes need a pass.
+          const remaining=bodies.filter((b,i)=>i!==job.id&&b.position[1]<half+.003&&
+            Math.hypot(b.position[0],b.position[2]-.22)>.11);
+          if(remaining.length!==2||remaining[0].position[0]*remaining[1].position[0]<=0)reservePickup();
+        }
       }else if(tower&&task.clock>1e-8){
         // Sample the next curve at the actual frame time, even on slow displays.
         const remainder=task.clock;
