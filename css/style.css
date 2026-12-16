@@ -87,7 +87,22 @@ nav { font: 650 clamp(.8rem, 1.03vw, 1.4rem)/1.1 Inter, Arial, sans-serif; lette
 #theme:hover { text-decoration: underline; text-underline-offset: .11em; }
 nav a:nth-child(2) { margin-right: 22%; }
 .home header { margin: clamp(3rem, 7vh, 8rem) 0 2vw; }
+.email-short { display: none; }
+@media (max-width: 374px) {
+    .email-address { display: none; }
+    .email-short { display: inline; }
+}
+nav a { white-space: nowrap; }
+nav svg {
+    width: .76em;
+    height: .76em;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.6;
+}
+.dark .mark { mix-blend-mode: screen; }
 .mark {
+    mix-blend-mode: multiply;
     width: 16vw;
     height: 8vw;
     align-self: flex-start;
@@ -147,8 +162,10 @@ h1 span {
     nav { width: 100%; font-size: clamp(.66rem, 2.65vw, .9rem); }
     nav a:nth-child(2) { margin: 0; }
     nav { flex-wrap: wrap; gap: .8rem .4rem; }
-    .home header { width: 100%; margin: 3rem 0 1rem; }
-    .mark { width: 12vw; height: 6vw; }
+    .home header { position: relative; width: 100%; margin: 2.5rem 0 1.6rem; }
+    .mark { position: absolute; top: .7vw; width: 16vw; height: 8vw; }
+    .home h1 { display: block; font-size: 21vw; line-height: .88; }
+    .home h1 span { display: block; margin: 0 0 .13em 17vw; font-size: .5em; }
     .bio { max-width: 34rem; }
     .current { font-size: clamp(1.6rem,6vw,2.2rem); }
     .arm-scene { margin-top: .75rem; }
